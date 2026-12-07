@@ -658,9 +658,21 @@ static bool validate_message(struct battery_chg_dev *bcdev,
 	}
 
 	if (resp_msg->ret_code) {
-		pr_err_ratelimited("Error in response for opcode %#x prop_id %u, rc=%d\n",
-			resp_msg->hdr.opcode, resp_msg->property_id,
-			(int)resp_msg->ret_code);
+		/*
+		 * The charger firmware rejects properties it does not implement
+		 * (observed: prop 26 CHARGE_CONTROL_END_THRESHOLD and prop 27
+		 * CURRENT_AVG with ret_code 514) on every poll. The failure is
+		 * already propagated to the caller, so don't flood the kernel
+		 * log for those; keep real errors visible.
+		 */
+		if (resp_msg->ret_code == 514)
+			pr_debug_ratelimited("Unsupported property opcode %#x prop_id %u, rc=%d\n",
+				resp_msg->hdr.opcode, resp_msg->property_id,
+				(int)resp_msg->ret_code);
+		else
+			pr_err_ratelimited("Error in response for opcode %#x prop_id %u, rc=%d\n",
+				resp_msg->hdr.opcode, resp_msg->property_id,
+				(int)resp_msg->ret_code);
 		bcdev->error_prop = true;
 		return false;
 	}
